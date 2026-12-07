@@ -71,9 +71,10 @@ def insert_header_template(
         all_defines.append("#define RVTEST_EXPERIMENTAL")
     # Replace placeholders
     forbidden_extension_line = "" if not forbidden_extensions else f"\n# FORBIDDEN_EXTENSIONS: {forbidden_extensions}"
+    signature_line = "" if test_config.needs_signature else "\n# NEEDS_SIGNATURE: false"
     template = (
         template.replace("@TEST_PATH@", f"{test_file}")
-        .replace("@EXTENSION_LIST@", f"{extension_requirements}{forbidden_extension_line}")
+        .replace("@EXTENSION_LIST@", f"{extension_requirements}{forbidden_extension_line}{signature_line}")
         .replace("@PARAMS@", format_params(params, flat_ext_components))
         .replace("@MARCH@", march)
         .replace("@EXTRA_DEFINES@", "\n".join(all_defines))

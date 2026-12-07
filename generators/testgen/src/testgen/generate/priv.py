@@ -63,6 +63,7 @@ def _generate_priv_test_entry(
         forbidden_extensions=entry.forbidden_extensions,
         march_extensions=entry.march_extensions,
         extra_params=entry.params,
+        needs_signature=entry.needs_signature,
     )
     test_data = TestData(test_config)
 

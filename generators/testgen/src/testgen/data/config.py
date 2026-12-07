@@ -35,6 +35,7 @@ class TestConfig:
         extra_extensions: Extensions required in addition to the testsuite's own, from a testplan row's
                          ExtraExtensions column (e.g. ("D",) or ("Zfh", "D")). They are appended
                          to the file and covergroup name prefix.
+        needs_signature: Whether the test requires a reference-model signature.
     """
 
     xlen: int
@@ -46,6 +47,7 @@ class TestConfig:
     march_extensions: list[str] | None = None
     extra_params: list[str] | None = None
     extra_extensions: tuple[str, ...] = ()
+    needs_signature: bool = True
 
     @property
     def name_prefix(self) -> str:

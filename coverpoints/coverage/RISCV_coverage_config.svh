@@ -101,6 +101,9 @@
 `ifdef SMSTATEEN_COVERAGE
   `include "Smstateen_coverage.svh"
 `endif
+`ifdef SSAIA_COVERAGE
+  `include "Ssaia_coverage.svh"
+`endif
 `ifdef SSCCPTR_COVERAGE
   `include "Ssccptr_coverage.svh"
 `endif

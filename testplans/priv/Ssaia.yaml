@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: CC-BY-SA-4.0
+# yaml-language-server: $schema=testplan.schema.json
+suite: Ssaia
+description: |
+  AIA v1.0 Sections 6.3.2 and 6.3.3 define these checks for RV32 and RV64.
+  Run in HS-mode with Ssaia and H. If Smstateen is implemented, set and read back
+  the AIA access bit in M-mode before entering HS-mode. This is mstateen0[59]
+  on RV64 and mstateen0h[27] on RV32. Save and restore the CSR state changed by
+  the test.
+coverpoints:
+  - name: cp_hvictl_fields
+    goal: Verify the layout and readback of the virtual interrupt control CSR
+    description: |
+      Read the full hvictl after each of these five writes.
+      0x00000000 clears all fields.
+      0x0fff0000 probes the implemented IID bits.
+      0x40550055 sets VTI with IID=0x055 and IPRIO=0x55.
+      0x0a9602aa sets DPR with IID=0xa96 and IPRIO=0xaa.
+      0x05a901ff sets IPRIOM with IID=0x5a9 and IPRIO=0xff.
+    expectation: |
+      The zero write reads back as zero. The IID probe reads back with only bits
+      27:16 populated by a contiguous low mask of width 6–12.
+      For each mixed write, compute the expected full value using the written IID
+      masked by the validated IID mask. Keep VTI, DPR, IPRIOM, and IPRIO from
+      the written value at their specified positions. Reserved bits read zero.
+    bins: 5 write patterns
+  - name: cp_vstopi_hvictl_injection
+    goal: Select an hvictl candidate with all guest interrupt enables clear
+    description: |
+      Clear vsie and, on RV32, vsieh. Keep IPRIO=7 and DPR=0 for all six cases.
+      In each case, write hvictl and verify its full readback and the zero guest
+      enable readback before reading vstopi. Report a failed setup check separately
+      from a vstopi mismatch.
+    expectation: |
+      Compare the full vstopi value for each (VTI, IID, IPRIOM) tuple.
+      (1, 0, 0) returns 0x00000001.
+      (1, 0, 1) returns 0x00000007.
+      (1, 5, 0) returns 0x00050001.
+      (1, 5, 1) returns 0x00050007.
+      (0, 5, 1) returns 0x00000000.
+      (1, 9, 1) returns 0x00000000.
+    bins: 2 injected IIDs * 2 IPRIOM settings + 2 no-candidate controls

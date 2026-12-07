@@ -130,6 +130,10 @@
         `cover_info("//      Smstateen - Enabled");
         `include "Smstateen_coverage_init.svh"
     `endif
+    `ifdef COVER_SSAIA
+        `cover_info("//      Ssaia - Enabled");
+        `include "Ssaia_coverage_init.svh"
+    `endif
     `ifdef COVER_SSCCPTR
         `cover_info("//      Ssccptr - Enabled");
         `include "Ssccptr_coverage_init.svh"
