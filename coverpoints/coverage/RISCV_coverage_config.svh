@@ -83,6 +83,9 @@
 `ifdef SM_COVERAGE
   `include "Sm_coverage.svh"
 `endif
+`ifdef SMAIA_COVERAGE
+  `include "Smaia_coverage.svh"
+`endif
 `ifdef SMMPM_COVERAGE
   `include "Smmpm_coverage.svh"
 `endif
@@ -91,6 +94,9 @@
 `endif
 `ifdef SMSTATEEN_COVERAGE
   `include "Smstateen_coverage.svh"
+`endif
+`ifdef SSAIA_COVERAGE
+  `include "Ssaia_coverage.svh"
 `endif
 `ifdef SSCCPTR_COVERAGE
   `include "Ssccptr_coverage.svh"

@@ -63,6 +63,7 @@ def _generate_priv_test_entry(
         forbidden_extensions=entry.forbidden_extensions,
         march_extensions=entry.march_extensions,
         extra_params=entry.params,
+        needs_signature=entry.needs_signature,
     )
     test_data = TestData(test_config)
 
@@ -79,8 +80,9 @@ def _generate_priv_test_entry(
         first_file_idx = next_file_indices.get(split_name, 0)
         for file_idx, test_file_chunks in enumerate(test_files, start=first_file_idx):
             extra_defines = list(entry.extra_defines)
-            # Set default trap signature size if the chunks do not specify one
-            if not any(tc.trap_sigupd_count for tc in test_file_chunks):
+            # Set default trap signature size if the chunks do not specify one.
+            # No-signature tests allocate only the trap region, and only when they expect traps.
+            if not any(tc.trap_sigupd_count for tc in test_file_chunks) and entry.needs_signature:
                 extra_defines.append(f"#define TRAP_SIGUPD_COUNT {PRIV_TRAP_SIGUPD_COUNT}")
             generated_files.add(
                 write_test_file(test_config, None, test_file_chunks, output_path, file_idx, extra_defines, split_name)

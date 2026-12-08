@@ -1,0 +1,254 @@
+# SPDX-License-Identifier: CC-BY-SA-4.0
+# yaml-language-server: $schema=testplan.schema.json
+suite: Smaia
+source: The RISC-V Advanced Interrupt Architecture v1.0, revised 2025-03-12
+description: |
+  This plan covers machine-visible AIA v1.0 behavior, including M-mode control
+  of interrupt routing to S-mode when S-mode is implemented. The Ssaia plan
+  covers supervisor-visible behavior. Section numbers refer to the 2025-03-12
+  revision of the AIA specification.
+notes: |
+  Run applicable cases on RV32 and RV64. Establish interrupt inputs and read
+  back WARL configuration before making assertions. Use the supported
+  delegation, interrupt, and priority capabilities of the target. Controller
+  behavior is outside this plan. A controller or a platform test fixture may
+  supply interrupt inputs and priority numbers to the hart. Custom interrupt
+  identities and ordering are tested only when the target configuration
+  supplies their documented behavior.
+coverpoints:
+  - heading: Machine interrupt CSRs
+  - name: cp_m_high_half
+    goal: Access the upper half of widened interrupt CSRs
+    description: |
+      For each of mieh and miph and, with S-mode, midelegh, mvienh, and mviph,
+      probe the legal CSR address at MXLEN=32. On a supported writable upper
+      bit exercise set and clear while preserving the low half. On MXLEN=64,
+      try the high-half CSR addresses and exercise the corresponding bits in
+      the full-width CSRs.
+    expectation: |
+      At MXLEN=32 the applicable CSRs exist even if all their bits are read-only
+      zero. Writable bits affect only the upper half of the corresponding
+      state. At MXLEN=64 the high-half CSR accesses raise illegal instruction.
+      See Section 2.1 and Table 3.
+    bins: CSR by XLEN and implemented bit capability
+  - name: cp_m_indirect_select
+    goal: Select machine AIA indirect registers
+    description: |
+      Write and read miselect across its required range with and without an
+      IMSIC. Where supported, exercise a custom selector with its top bit set
+      across a change of current XLEN. Without an IMSIC, attempt an access to
+      mireg using a selectable external-window value with no implemented
+      register, and try mtopei. With Smcsrind, try mireg2 through mireg6
+      for selectors in 0x30–0x3f and 0x70–0xff.
+    expectation: |
+      miselect holds each value 0x00–0x3f without an IMSIC and 0x00–0xff with
+      an IMSIC. A supported custom top bit retains its value at the new XLEN
+      position. Without an IMSIC, mtopei is absent and an unimplemented
+      external-window access raises illegal instruction. The listed extra
+      aliases also raise illegal instruction. See Sections 1.6 and 2.1.
+    bins: Required selector ranges, optional custom XLEN transition, and alias exceptions
+
+  - heading: Machine interrupt pending state and priority
+  - name: cp_m_local_pending
+    goal: Keep implemented standard local interrupts pending until software clears them
+    description: |
+      For each implemented standard local interrupt with a controllable source,
+      pulse the event, remove the stimulus, and read mip before and after a
+      software clear. Also explicitly set and clear mip and mie. With S-mode,
+      probe the corresponding mideleg bit.
+    expectation: |
+      The event sets mip, which remains set after stimulus removal until
+      software clears it. The mip and mie bits are writable. The mideleg bit
+      is writable or read-only zero. See Sections 5.1 and 5.2.
+    bins: Implemented standard local interrupt by event, software write, and delegation capability
+  - name: cp_m_external_pending
+    goal: Reflect the supplied machine external interrupt input in mip
+    description: |
+      Drive the hart's applicable machine external interrupt input high and
+      low with a controller or fixture. Use an IMSIC machine interrupt-file
+      output as one available source. Observe mip.MEIP after each transition
+      with other inputs held stable. Use the observed pending state to
+      establish eligibility for mtopi in the priority cases.
+    expectation: |
+      mip.MEIP eventually reflects the interrupt-file output in each
+      state. Do not require an immediate transition. See Sections 3.10
+      and 5.2.
+    bins: Machine external input assertion and withdrawal
+  - name: cp_m_iprio
+    goal: Access the machine major interrupt priority array
+    description: |
+      Enumerate selectors 0x30–0x3f. Write and read individual priority bytes,
+      including boundary values, checking neighboring bytes. Probe the bytes
+      for read-only-zero mie bits, for MEI, and for interrupts implemented
+      with configurable priority. Also probe VS external interrupts and
+      supervisor guest external interrupts when implemented. For an
+      original PLIC configuration with an entry point before firmware
+      initialization, record the iprio array at reset.
+    expectation: |
+      RV32 selectors 0x30+n address IDs 4n through 4n+3. RV64 even selectors
+      0x30+n address IDs 4n through 4n+7. RV64 odd selectors raise illegal
+      instruction on mireg access. The MEI byte and the bytes corresponding to
+      read-only-zero mie bits read zero. With H, the VS external interrupt and
+      supervisor guest external interrupt bytes should also read zero. Other
+      bytes may be read-only zero or unsigned WARL fields of exactly IPRIOLEN
+      bits. Use the target's supported IPRIOLEN and do not require any byte to
+      be writable. See Sections 2.1 and 5.2.1. The original PLIC reset
+      recommendation is all-zero iprio.
+    bins: XLEN by selector and byte capability
+  - name: cp_m_topi
+    goal: Report the highest-priority eligible machine interrupt
+    description: |
+      For supported M-level sources vary pending, individual enable, and
+      delegation. Test simultaneous same-destination interrupts in Table 8
+      order with defaults and, where fields are writable, with changed
+      numeric priorities and numeric ties. With an external priority source,
+      compare a nonzero local priority against MEI using Table 10. Toggle
+      mstatus.MIE independently and compare whole CSR values. Attempt an
+      explicit write to mtopi.
+    expectation: |
+      A source is eligible when pending in mip, enabled in mie, and not
+      delegated. With no eligible source mtopi reads zero. The winner follows
+      Table 10 and ties follow the applicable default order. IID occupies
+      bits 27:16, IPRIO bits 7:0, and all remaining bits read zero. Report
+      numeric priorities 1–255 directly, priorities above 255 as 255, and
+      priority zero as 0 above MEI or 255 below MEI in default order. If the
+      whole iprio array is read-only zero, also allow the simplified encoding
+      that always reports 1 for a winner. If major interrupt 0 can trap to
+      M-mode, its default priority is lower than MEI. mstatus.MIE does not
+      affect the readback. The write raises illegal instruction. See
+      Sections 5.1 and 5.2.2.
+    bins: Eligibility, numeric and default order, reporting boundaries, and global enable
+  - name: cp_m_topi_trap
+    goal: Match machine top interrupt selection to the delivered trap
+    description: |
+      Make eligible machine interrupts pending. Compare the first trap's
+      mcause with the sampled mtopi IID, including M-mode with MIE=1 and
+      execution below M with MIE=0. Read mtopi in the handler before
+      acknowledging or altering the sources. When feasible, hold an eligible
+      lower-destination interrupt concurrently.
+    expectation: |
+      In M-mode MIE must be set for delivery. Below M-mode the M trap is
+      eligible regardless of MIE and takes precedence over lower-destination
+      interrupts. With stable sources the trap reports the selected IID and
+      the trap entry itself leaves mtopi unchanged. See Sections 5.1, 5.2,
+      and 5.2.2.
+    bins: Current mode, global enable, and competing trap destination
+
+  - heading: Machine control of supervisor interrupts
+  - name: cp_m_virtual_capabilities
+    goal: Check mvien and mvip bit classes
+    description: |
+      With S-mode, probe set and clear on individual mvien and mvip bits with
+      sources quiesced. Include IDs 1, 5, and 9, all reserved low positions, and
+      IDs 13–63. Check hideleg, hip, and hie readback in H configurations with
+      both machine routing bits clear. On a hart without S-mode, probe the
+      mvien and mvip CSR addresses.
+    expectation: |
+      mvien bits 1 and 9 are writable or read-only zero. Other bits in 12:0
+      are read-only zero. Bits 13–63 may be writable or fixed at zero or one.
+      An mvip bit in 13–63 must be writable unless its mvien bit is fixed
+      zero, in which case it should read zero. Only bits 1, 5, and 9
+      of mvip in 12:0 can be nonzero. When both routing bits are zero the
+      corresponding hideleg, hip, and hie bits read zero. For IDs 13–63
+      with either routing bit set, hideleg may be writable or fixed zero.
+      mvien and mvip are absent without S-mode. See Section 5.3.
+    bins: Bit class by read and write, machine routing state, and S-mode presence
+  - name: cp_m_virtual_route
+    goal: Check the supervisor pending and enable routes in Table 11
+    description: |
+      With S-mode, exercise realizable mideleg/mvien combinations for SSI,
+      SEI, and local or custom IDs, including upper-half cases when supported.
+      Toggle the mip and mvip pending sources separately where independent.
+      Test enable writes through sie and mie in both directions. Enter the
+      independent sie route from each realizable predecessor and explicitly
+      write the new enable value before using it.
+    expectation: |
+      For (mideleg,mvien)=(0,0), sip and sie read zero. For (0,1), sip aliases
+      mvip and sie is writable independently of mie. When mideleg=1, sip
+      aliases mip and sie aliases mie regardless of mvien. Apply the
+      architectural write restrictions on low pending aliases. The initial
+      sie value on transition into the independent route is unspecified.
+      H's VS-level interrupts use hip/hie instead of the Table 11 route.
+      See Section 5.3.
+    bins: Route by source and access direction, plus both transitions into independent enable
+  - name: cp_m_virtual_ssip_stip
+    goal: Check mvip software and timer pending aliases
+    description: |
+      Toggle the software-pending state through mip and mvip with mvien[1]=0
+      and, if writable, with mvien[1]=1. Set an explicit value after enabling
+      independent SSI injection. Exercise mvip[5] when mip.STIP is writable
+      and when it is read-only, using Sstc controls where available.
+    expectation: |
+      mvip[1] aliases mip.SSIP with mvien[1]=0 and is an independent writable
+      bit with mvien[1]=1. Its value is unspecified on the 0-to-1 transition
+      of mvien[1]. mvip[5] aliases writable mip.STIP and is read-only zero
+      when mip.STIP is not writable. See Section 5.3.
+    bins: SSI alias or independent route and STIP writable or read-only capability
+  - name: cp_m_virtual_seip
+    goal: Separate software and physical supervisor external pending inputs
+    description: |
+      Vary the physical SEI input and the software pending bit independently
+      with mvien[9]=0 and, where writable, with mvien[9]=1. Read mip, mvip
+      and the applicable supervisor views. With the physical input asserted,
+      exercise both explicit writes and CSR set/clear operations on mip.SEIP.
+      Change mvien[9] with both values of the software bit.
+    expectation: |
+      mvip[9] reads the software bit and preserves it across mvien[9]
+      transitions. With mvien[9]=0, mip.SEIP reads the software bit OR the
+      physical input, with writes acting on the software component. With
+      mvien[9]=1, mip.SEIP is read-only and reads the physical input. sip
+      and sie follow Table 11, including the read-only delegated SEIP view.
+      See Section 5.3.
+    bins: Physical and software pending values by route, CSR operation, and transition
+  - name: cp_m_filter_s_file_access
+    goal: Trap supervisor access to the physical supervisor interrupt file during SEI filtering
+    description: |
+      With an IMSIC and writable mvien[9], establish valid accesses to stopei
+      and sireg in the external window. In S/HS-mode repeat with mvien[9]=1,
+      and check an accessible priority-window selector as a control. With H
+      and a valid guest file, compare host accesses through vstopei and
+      vsireg with all relevant state-enable bits open.
+    expectation: |
+      When mvien[9]=1, S/HS stopei and sireg with siselect in 0x70–0xff raise
+      illegal instruction. The priority window and guest-file accesses are
+      unaffected by this filter. See Section 5.3.
+    bins: Filter disabled or enabled by supervisor and guest access path
+
+  - heading: Machine state-enable and WFI
+  - name: cp_m_aia_stateen
+    goal: Enforce machine state-enable restrictions on AIA state
+    description: |
+      With Smstateen, vary mstateen0.CSRIND, AIA, and IMSIC, using the
+      high-half CSR on RV32. Use valid indirect selectors and guest-file
+      configurations as positive controls. Exercise M, S/HS and, with H,
+      VS/VU access paths. Include direct guest vsireg, VU sireg, and guest
+      accesses with and without an implemented IMSIC. With H, also close
+      the corresponding machine and hypervisor gates together.
+    expectation: |
+      Below M a cleared applicable machine bit causes illegal instruction,
+      including when the matching hypervisor gate is also closed.
+      CSRIND covers siselect, sireg, vsiselect and vsireg. AIA covers the
+      added interrupt CSRs and S iprio access listed in Section 2.5. IMSIC
+      covers interrupt-file state, including stopei and vstopei, when the
+      IMSIC exists. M is unaffected by these bits. With CSRIND set, direct
+      guest vsireg and VU sireg still raise virtual instruction regardless
+      of the AIA and IMSIC bits. Without an IMSIC, IMSIC reads zero and does
+      not override the guest exceptions for absent external-register
+      accesses, which use virtual instruction. With an IMSIC, clearing
+      IMSIC leaves hgeip, hgeie and VGEIN accessible and preserves the
+      visibility of guest-external pending signals in hgeip. See Sections
+      2.4 and 2.5.
+    bins: Applicable bit by CSR class, privilege, access type, and IMSIC presence
+  - name: cp_m_aia_wfi
+    goal: Resume WFI when any implemented interrupt level has a candidate
+    description: |
+      Run a permitted WFI with an individually eligible source at M, S, or
+      VS level, one level at a time. Include a stopi candidate from mvip/sie
+      and a vstopi candidate from hvictl with no corresponding mip/mie pair.
+      Use cases with the destination below the current mode and with global
+      enables clear so that a wakeup can be observed without trap delivery.
+    expectation: |
+      Instruction execution must resume when any implemented top-interrupt
+      CSR reads nonzero regardless of the current mode or global interrupt
+      enables. Permit WFI to retire without stalling. See Section 5.5.
+    bins: Candidate level by physical or injected source and current mode

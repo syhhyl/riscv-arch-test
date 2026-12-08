@@ -1212,11 +1212,14 @@
 
     // Main signature region
     #ifdef RVTEST_NOSIG
-      // No signature storage; keep compatibility labels for shared ACT code.
+      // No main signature storage; keep compatibility labels for shared ACT code.
       signature_base:
       final_trap_sig_offset:
       tsig_begin_canary:
+      // Trap signature storage, so a self-check test can take expected traps.
+      .p2align 3
       trap_sigptr:
+        .fill TRAP_SIGUPD_WORDS*(SIG_STRIDE>>2),4,0xdeadbeef
       sig_end_canary:
     #elif defined(RVTEST_SELFCHECK)
       signature_base:

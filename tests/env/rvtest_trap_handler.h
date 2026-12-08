@@ -2408,6 +2408,9 @@ sv_\__MODE__\()vect:
         or      T6, T6, T2                          // merge entry_size into bits 5:2
         addi    T6, T6, \__MODE__\()MODE_SIG       // merge mode into bits 1:0
 
+#ifdef RVTEST_ACK_AIA_VS_INJECTION
+  .ifnc \__MODE__ , V
+#endif
         bgez    T5, 1f                              // if exception (MSB=0) -> skip IE/IP extraction
         li      T3, 0xf                             // T3 = mask for cause[3:0]
         and     T3, T5, T3                          // T3 = cause number (low 4 bits)
@@ -2436,6 +2439,9 @@ sv_\__MODE__\()vect:
         or      T6, T6, T4                          // merge xIP bit
 
         1:
+#ifdef RVTEST_ACK_AIA_VS_INJECTION
+  .endif
+#endif
         csrr    T2, CSR_XSTATUS                 // T2 = xstatus, kept for the GVA/MPV/SPVP overlay below
         LI(     T3, 0x1E615)                    // clear 16:13 (XS,FS) 10:9 (VS) and unused bits 4,2,0
         xori    T3, T3, -1
@@ -2686,6 +2692,25 @@ dispatch_\__MODE__\()spcl_excpt_handler:
 //==============================================================================
 
 common_\__MODE__\()int_handler:
+#ifdef RVTEST_CAPTURE_AIA_TOPI
+  .ifc \__MODE__ , RVTEST_CAPTURE_AIA_TOPI
+        // Keep the cause and top-interrupt reads adjacent, before changing any source.
+        csrr    T4, CSR_XCAUSE
+    .ifc \__MODE__ , M
+        csrr    T3, CSR_MTOPI
+    .else
+        csrr    T3, CSR_STOPI
+    .endif
+        LA(     T4, rvtest_aia_trap_topi)
+        SREG    T3, 0(T4)
+  .endif
+#endif
+#ifdef RVTEST_ACK_AIA_VS_INJECTION
+  .ifc \__MODE__ , V
+        // VTI intercepts guest sie/sip accesses. The injected IID has no xIP bit.
+        LI(     T3, 0)
+  .else
+#endif
         li      T3, 1                               // T3 = 1 (for creating single-bit mask)
         andi    T2, T5, INT_CAUSE_MSK                // T2 = cause[4:0] (interrupt cause index)
         sll     T3, T3, T2                           // T3 = 1 << cause (bit mask for this interrupt)
@@ -2713,6 +2738,9 @@ common_\__MODE__\()int_handler:
         slli    T3, T3, __riscv_xlen-16
         srli    T3, T3, __riscv_xlen-16
   .endif
+#ifdef RVTEST_ACK_AIA_VS_INJECTION
+  .endif
+#endif
 
 sv_\__MODE__\()ip:
         TRAP_SIGUPD(T4, T3, 2, sv_\__MODE__\()ip, sv_\__MODE__\()ip_str, \__MODE__\()trap_mismatch) // write word 2: xIP
@@ -2736,6 +2764,14 @@ nowait_\__MODE__\()int:
         j       sv_\__MODE__\()tval_words           // words 3-5: xtval and, with H, second trap value and xtinst
 
 dispatch_\__MODE__\()int_handler:
+#ifdef RVTEST_ACK_AIA_VS_INJECTION
+  .ifc \__MODE__ , V
+        // The injected IID need not index a standard interrupt source.
+        RVTEST_TSBI_CSR_WRITE(CSR_HVIP, 0)
+        RVTEST_TSBI_CSR_WRITE(CSR_HVICTL, 0)
+        j       resto_\__MODE__\()rtn
+  .endif
+#endif
         LI(     T2, 0)                               // T2 = 0 (offset for interrupt dispatch table)
 
 //==============================================================================

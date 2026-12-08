@@ -174,6 +174,8 @@ _CSR_ALIASES = {
     "misa": 0x301,
     "medeleg": 0x302,
     "mideleg": 0x303,
+    "mvien": 0x308,
+    "mvip": 0x309,
     "mie": 0x304,
     "mtvec": 0x305,
     "mcounteren": 0x306,

@@ -106,6 +106,10 @@
         `cover_info("//      Sm - Enabled");
         `include "Sm_coverage_init.svh"
     `endif
+    `ifdef COVER_SMAIA
+        `cover_info("//      Smaia - Enabled");
+        `include "Smaia_coverage_init.svh"
+    `endif
     `ifdef COVER_SMMPM
         `cover_info("//      Smmpm - Enabled");
         `include "Smmpm_coverage_init.svh"
@@ -117,6 +121,10 @@
     `ifdef COVER_SMSTATEEN
         `cover_info("//      Smstateen - Enabled");
         `include "Smstateen_coverage_init.svh"
+    `endif
+    `ifdef COVER_SSAIA
+        `cover_info("//      Ssaia - Enabled");
+        `include "Ssaia_coverage_init.svh"
     `endif
     `ifdef COVER_SSCCPTR
         `cover_info("//      Ssccptr - Enabled");

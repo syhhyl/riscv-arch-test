@@ -22,7 +22,7 @@
 #define RVTEST_SIGUPD_CHECK_REGS(_TEMP_REG, _R)                                        \
     .ifc _R, _TEMP_REG ; .error "RVTEST_SIGUPD: the checked register is the temporary register" ; .endif
 
-#ifdef RVTEST_SELFCHECK
+#if defined(RVTEST_SELFCHECK) && !defined(RVTEST_NOSIG)
   #define RVTEST_SIGUPD(_SIG_PTR, _LINK_REG, _TEMP_REG, _R, _INST_PTR, _STR_PTR)  \
     RVTEST_SIGUPD_CHECK_REGS(_TEMP_REG, _R)                ;\
     .option push                                           ;\
@@ -57,7 +57,7 @@
 // same number of instructions so the signature and self-check ELFs have
 // identical code layout. RVTEST_SIGUPD_FAST_TRAP_REG records or compares a
 // value already in sigreg.
-#ifdef RVTEST_SELFCHECK
+#if defined(RVTEST_SELFCHECK) && !defined(RVTEST_NOSIG)
   #define RVTEST_SIGUPD_FAST_TRAP_REG(_SIG_PTR, _TMPREG, _R, _OFF, _MISMATCH) \
     LREG _TMPREG, _OFF(_SIG_PTR)                                           ;\
     bne _R, _TMPREG, _MISMATCH
@@ -77,7 +77,7 @@
 // On failure, x6/T1 carries the actual value, DEFAULT_TEMP_REG carries the
 // expected value, x7/T2 is the link register, and x9/T4 is scratch.
 // If not in Self Check mode, just store signatures to the trap signature region
-#ifdef RVTEST_SELFCHECK
+#if defined(RVTEST_SELFCHECK) && !defined(RVTEST_NOSIG)
   #define TRAP_SIGUPD(_TMPREG, _R, _OFF, _INST_PTR, _STR_PTR, _FAIL)    \
     LREG _TMPREG, _OFF*REGWIDTH(T1)                             ;\
     beq  _TMPREG, _R, 2f                                        ;\
@@ -107,7 +107,7 @@
 // executes four instructions, so the handler's instruction count does not depend on which
 // legal value the hart wrote. Both compile modes emit the same instructions so the signature
 // and self-check ELFs have identical code layout.
-#ifdef RVTEST_SELFCHECK
+#if defined(RVTEST_SELFCHECK) && !defined(RVTEST_NOSIG)
   #define TRAP_SIGUPD_ZERO(_TMPREG, _R, _OFF, _ZREG, _INST_PTR, _STR_PTR, _FAIL) \
     .option push                                                ;\
     .option norvc                                               ;\
@@ -167,7 +167,7 @@
 // TRAP_SIGUPD_ADDR_PREFIX(tempreg, sigreg, offset)
 // Exact compare. Self-check: load the expected value into tempreg and jump to 9: when
 // it equals the actual value. Signature build: store the actual value and jump to 9:.
-#ifdef RVTEST_SELFCHECK
+#if defined(RVTEST_SELFCHECK) && !defined(RVTEST_NOSIG)
   #define TRAP_SIGUPD_ADDR_PREFIX(_TMPREG, _R, _OFF)                     \
     LREG _TMPREG, _OFF*REGWIDTH(T1) /* expected value from signature */ ;\
     beq  _TMPREG, _R, 9f            /* exact match: pass */             ;
@@ -350,7 +350,7 @@
 //  _TEMP_REG - Temporary register to use for loading signature
 //  _INST_PTR - label on instruction being tested (for PC reporting)
 //  _STR_PTR - label to string describing the test
-#ifdef RVTEST_SELFCHECK
+#if defined(RVTEST_SELFCHECK) && !defined(RVTEST_NOSIG)
   #define RVTEST_SIGUPD_FFLAGS(_SIG_PTR, _LINK_REG, _TEMP_REG, _INST_PTR, _STR_PTR)  \
     .option push                                           ;\
     .option norvc                                          ;\
@@ -408,7 +408,7 @@
   #error "Q on RV32 is not supported yet."
 #endif
 #if CONFIG_FLEN > UDB_MXLEN
-  #ifdef RVTEST_SELFCHECK
+  #if defined(RVTEST_SELFCHECK) && !defined(RVTEST_NOSIG)
     #define RVTEST_SIGUPD_F(_SIG_PTR, _LINK_REG, _TEMP_REG, _F_TEMP_REG, _FR, _INST_PTR, _STR_PTR)  \
       .option push                                           ;\
       .option norvc                                          ;\
@@ -460,7 +460,7 @@
       RVTEST_SIGUPD_FFLAGS(_SIG_PTR, _LINK_REG, _TEMP_REG, _INST_PTR, _STR_PTR)
   #endif
 #else
-  #ifdef RVTEST_SELFCHECK
+  #if defined(RVTEST_SELFCHECK) && !defined(RVTEST_NOSIG)
     #define RVTEST_SIGUPD_F(_SIG_PTR, _LINK_REG, _TEMP_REG, _F_TEMP_REG, _FR, _INST_PTR, _STR_PTR)  \
       .option push                                           ;\
       .option norvc                                          ;\
@@ -583,7 +583,7 @@
 //   _INST_PTR   - Label of instruction under test
 //   _STR_PTR    - Label to descriptive string
 
-#ifdef RVTEST_SELFCHECK
+#if defined(RVTEST_SELFCHECK) && !defined(RVTEST_NOSIG)
     #define RVTEST_SIGUPD_V(_CMP, _SIG_PTR, _LINK_REG, _TEMP_REG,    \
         _VTMP, _MTMP, _VD_EEW, _VREG, _INST_PTR, _STR_PTR)           \
         .option push                                                ;\
@@ -692,7 +692,7 @@
 //   _STR_PTR       - Label to descriptive string
 //   Note: _VTMP, _MTMP, _MTMP2 cannot be v0 since v0 should be saved to preserve its mask value (in case the instruction under test is masked)
 
-#ifdef RVTEST_SELFCHECK
+#if defined(RVTEST_SELFCHECK) && !defined(RVTEST_NOSIG)
     #define RVTEST_SIGUPD_V_LEN(_SIG_PTR, _LINK_REG, _TEMP_REG, _TEMP_REG2, _TEMP_REG3, _VTMP, _MTMP3, _MTMP2, _MTMP, _VR,  \
         _VS1, _MASK_REG, _MASKPROD_FLAG, _MASKED_FLAG, _VCOMPRESS_FLAG, _VD_EEW, _LMUL, _SCALAR_DST_FLAG, _FORCE_TA_MA_FLAG, \
         _INST_PTR, _STR_PTR) \
@@ -1102,7 +1102,7 @@
         .option pop
 #endif
 
-#ifdef RVTEST_SELFCHECK
+#if defined(RVTEST_SELFCHECK) && !defined(RVTEST_NOSIG)
     #define RVTEST_SIGUPD_VLMAX_MASK_PROD(_SIG_PTR, _LINK_REG, _TEMP_REG, _VR) \
         .option push                         ;                                                 \
         .option norvc                        ;                                                 \
@@ -1132,7 +1132,7 @@
 //  _TEMP_REG - Temporary register to use for loading signature
 //  _INST_PTR - label on instruction being tested (for PC reporting)
 //  _STR_PTR - label to string describing the test
-#ifdef RVTEST_SELFCHECK
+#if defined(RVTEST_SELFCHECK) && !defined(RVTEST_NOSIG)
   #define RVTEST_SIGUPD_VXSAT(_SIG_PTR, _LINK_REG, _TEMP_REG, _INST_PTR, _STR_PTR)  \
     .option push                                           ;\
     .option norvc                                          ;\
@@ -1171,7 +1171,7 @@
 //  _TEMP_REG - Temporary register to use for loading signature
 //  _INST_PTR - label on instruction being tested (for PC reporting)
 //  _STR_PTR - label to string describing the test
-#ifdef RVTEST_SELFCHECK
+#if defined(RVTEST_SELFCHECK) && !defined(RVTEST_NOSIG)
   #define RVTEST_SIGUPD_VSTART(_SIG_PTR, _LINK_REG, _TEMP_REG, _INST_PTR, _STR_PTR)  \
     .option push                                           ;\
     .option norvc                                          ;\

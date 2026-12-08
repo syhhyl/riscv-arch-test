@@ -108,6 +108,65 @@ exclude_extensions:
   # On RV64, reserved bit 63 of sstateen1-3 is writable while mstateenN bit 63 is set, but sstateen1-3 have no
   # defined bits and must read zero (https://gitlab.com/qemu-project/qemu/-/work_items/4726). Smstateen fails too.
   - Ssstateen
+  # RV32/RV64 QEMU max drops hvictl.DPR writes, suppresses injected IID 0, and selects IID 9 with vsie clear.
+  # Its vstopi also mishandles the IPRIOM encoding, the external priority, and arbitration.
+  - Ssaia_hvictl-
+  - Ssaia_vstopi-
+  - Ssaia_vstopi_regular
+  - Ssaia_vstopi_external
+  - Ssaia_vstopi_encoding
+  - Ssaia_vstopi_arbitration
+  # QEMU always selects the guest-file SEI on a numeric tie with the injected candidate.
+  - Ssaia_vs_guest_arbitration
+  # QEMU also does not intercept guest sip/sie accesses for hvictl.VTI.
+  - Ssaia_hvictl_vti
+  # QEMU selects STI over SSI when both are pending at their default priorities. It also
+  # reports zero priority for software-only SEI, whose priority of 256 should saturate to 255.
+  - Ssaia_s_topi-
+  - Ssaia_s_topi_virtual_sei
+  # QEMU aliases hvip[13] to mip.LCOFIP even though hvien[13] is read-only zero. AIA 6.3.2
+  # requires hvip[13] to be read-only zero when hvien[13] is read-only zero.
+  - Ssaia_vs_virtual_capabilities
+  # QEMU's rmw_iprio only makes the external priority byte read-only zero. AIA 5.4.1 requires
+  # every priority byte without a writable sie/hie enable, plus the SEI byte, to read zero.
+  - Ssaia_s_iprio
+  - Smaia_m_iprio
+  # QEMU breaks equal-priority ties toward the later interrupt, so mtopi reports MTI instead of
+  # MSI when both are pending at their default priorities. It also reports zero priority for
+  # MEI with writable iprio, even when the IMSIC reports priority 1 in mtopei.
+  - Smaia_m_topi-
+  # QEMU's mvip exposes the LCOFIP alias for a bit whose mvien bit is read-only zero, which
+  # AIA 5.3 defines as read-only zero in mvip.
+  - Smaia_m_virtual_capabilities
+  # QEMU loses mvip[9] when mvien[9] changes. AIA 5.3 says changing mvien[9] does not
+  # affect the value of mvip[9].
+  - Smaia_m_virtual_seip
+  # QEMU does not raise a virtual instruction for a VS-mode sireg access with vsiselect in
+  # the 0x30-0x3f VS iprio window as required by AIA 6.3.1.
+  - Ssaia_s_indirect_select
+  # QEMU does not intercept VS-mode siselect when hstateen0.CSRIND is clear.
+  - Ssaia_s_aia_stateen
+  # The supervisor iprio window remains accessible with mstateen0.AIA=0.
+  - Smaia_m_aia_stateen_aia
+  # The supervisor IMSIC window remains accessible with mstateen0.IMSIC=0.
+  - Smaia_m_aia_stateen_imsic
+  # QEMU does not raise a virtual instruction for guest stopei with VGEIN=0.
+  - Ssaia_s_guest_file
+  # Same missing VS iprio virtual instruction as Ssaia_s_indirect_select.
+  - Ssaia_s_guest_csr
+  # QEMU does not deliver the injected VS software interrupt to VS-mode.
+  - Ssaia_vs_topi_trap
+  # The VS/VU transitions do not enter the guest (QEMU issue 4620).
+  - Ssaia_vs_topi_access
+  - Ssaia_s_trap_from_vs
+  - Ssaia_vs_trap_from_vu
+  - Ssaia_vs_trap_guest_external
+  - Ssaia_vs_trap_injected
+  - Ssaia_vs_trap_max_iid
+  - Ssaia_vs_trap_suppressed
+  # WFI stalls with an hvictl candidate and no enabled interrupt in the pending CSRs.
+  - Smaia_m_wfi_lower
+  - Ssaia_vs_candidate_wfi
   # Fail on qemu due to stval mismatching, filed QEMU issue https://gitlab.com/qemu-project/qemu/-/work_items/4080
   - Zawrs_S
   - Zawrs_U

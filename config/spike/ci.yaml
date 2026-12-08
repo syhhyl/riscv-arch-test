@@ -8,6 +8,16 @@ ci_enabled: true
 exclude_configs:
   - spike-rv64-experimental
 exclude_extensions:
+  # Spike does not intercept guest sip/sie accesses when hvictl.VTI=1. The check in mip_proxy_csr_t
+  # and mie_proxy_csr_t is bypassed by virtualized_csr_t, so the Ssaia VTI group never traps.
+  - Ssaia_hvictl_vti
+  # Spike substitutes 255 for the guest-file SEI priority and arbitrates it against injection by DPR.
+  - Ssaia_vs_guest_priority
+  - Ssaia_vs_guest_arbitration
+  # Spike takes a regular VSSI with VTI=1 and vstopi=0.
+  - Ssaia_vs_trap_suppressed
+  # The supervisor iprio window remains accessible with mstateen0.AIA=0.
+  - Smaia_m_aia_stateen_aia
   # Sail lacks Ssaia, so expects illegal instead of virtual instruction for its CSRs from VU-mode
   # (https://github.com/riscv/sail-riscv/issues/1134). Spike also raises virtual instead of illegal
   # instruction for scountinhibit from VU-mode with menvcfg.CDE = 0

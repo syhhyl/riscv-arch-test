@@ -82,6 +82,9 @@
     `ifdef COVER_SM
         sm_sample(hart, issue, ins);
     `endif
+    `ifdef COVER_SMAIA
+        smaia_sample(hart, issue, ins);
+    `endif
     `ifdef COVER_SMMPM
         smmpm_sample(hart, issue, ins);
     `endif
@@ -90,6 +93,9 @@
     `endif
     `ifdef COVER_SMSTATEEN
         smstateen_sample(hart, issue, ins);
+    `endif
+    `ifdef COVER_SSAIA
+        ssaia_sample(hart, issue, ins);
     `endif
     `ifdef COVER_SSCCPTR
         ssccptr_sample(hart, issue, ins);

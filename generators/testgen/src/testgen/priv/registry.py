@@ -47,6 +47,7 @@ class PrivTestRegistryEntry:
     march_extensions: list[str] | None = None
     params: list[str] | None = None
     testcases_per_file: int = TESTCASES_PER_PRIV_FILE
+    needs_signature: bool = True
 
 
 # Registry: dict mapping each testsuite name to one or more generator entries
@@ -62,6 +63,7 @@ def add_priv_test_generator(
     march_extensions: list[str] | None = None,
     params: list[str] | None = None,
     testcases_per_file: int = TESTCASES_PER_PRIV_FILE,
+    needs_signature: bool = True,
 ) -> Callable[[PrivTestGenerator], PrivTestGenerator]:
     """
     Decorator to register a privileged test generator.
@@ -83,6 +85,7 @@ def add_priv_test_generator(
         testcases_per_file: Optional max testcases per generated test file for this testsuite.
                             Defaults to TESTCASES_PER_PRIV_FILE. Individual test chunks are never
                             split, so a chunk larger than this still produces an oversized file.
+        needs_signature: Whether the generated tests require a reference-model signature.
     """
 
     def decorator(func: PrivTestGenerator) -> PrivTestGenerator:
@@ -94,6 +97,7 @@ def add_priv_test_generator(
             march_extensions=march_extensions,
             params=params,
             testcases_per_file=testcases_per_file,
+            needs_signature=needs_signature,
         )
         _PRIV_TEST_GENERATORS.setdefault(testsuite, []).append(entry)
         return func
